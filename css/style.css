@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --column: 44rem;
   --page: #edf1fb;
   --ink: #10193a;
   --ink-soft: #46506f;
@@ -127,7 +128,8 @@ button.quiet {
 .intro {
   display: grid;
   gap: 1.25rem;
-  max-width: 44rem;
+  max-width: var(--column);
+  margin: 0 auto;
 }
 
 .lede {
@@ -141,7 +143,8 @@ button.quiet {
 }
 
 .problem {
-  margin-top: 1.5rem;
+  max-width: var(--column);
+  margin: 1.5rem auto 0;
   padding: 1rem;
   border-radius: 0.5rem;
   background: var(--failure-bg);
@@ -151,8 +154,8 @@ button.quiet {
 /* Steps */
 
 .workspace {
-  max-width: 44rem;
-  margin-top: clamp(2.5rem, 5vw, 4rem);
+  max-width: var(--column);
+  margin: clamp(2.5rem, 5vw, 4rem) auto 0;
 }
 
 .steps {
@@ -284,11 +287,22 @@ label {
 
 .behind {
   --pad: clamp(1.25rem, 4vw, 3rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--column)) minmax(0, 1fr);
   margin-top: 4rem;
   padding: var(--pad);
   border-radius: 1.25rem;
   background: var(--panel);
   color: var(--panel-ink);
+}
+
+/* Line the contents up with the page's text column. */
+.behind > * {
+  grid-column: 2;
+}
+
+.behind > .strip {
+  grid-column: 1 / -1;
 }
 
 .soft {
@@ -543,6 +557,7 @@ p > .pointer,
 }
 
 button.next {
+  justify-self: start;
   min-width: 9.5rem;
   border-color: var(--panel-ink);
   background: var(--panel-ink);
@@ -564,8 +579,8 @@ button.next {
   display: grid;
   justify-items: start;
   gap: 1rem;
-  max-width: 44rem;
-  margin-top: 4rem;
+  max-width: var(--column);
+  margin: 4rem auto 0;
 }
 
 .explain ul {
