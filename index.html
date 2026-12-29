@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How 2FA works</title>
+  <meta name="description" content="Pair your own authenticator app with this page and watch both work out the same 6-digit code.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>How 2FA works</h1>
+      <p class="lede">Pair your authenticator app with this page. Your phone and the page will then show the same 6-digit code, without ever contacting each other.</p>
+      <p class="caution"><strong>This is a demonstration, not real protection.</strong> The secret and the check both live in your browser, where anyone using it can see them. A real site keeps them on its server.</p>
+    </header>
+
+    <noscript><p class="problem">This demo needs JavaScript to create a secret and check codes.</p></noscript>
+    <p class="problem" id="problem" role="alert" hidden></p>
+
+    <div class="workspace" id="workspace">
+      <ol class="steps">
+        <li class="step">
+          <h2>Scan this with your authenticator app</h2>
+          <p>In Google Authenticator, tap the plus button and choose to scan a QR code. Other authenticator apps work too.</p>
+          <div class="pairing">
+            <div class="qr" id="qr"></div>
+            <div class="manual">
+              <h3>Can’t scan it?</h3>
+              <p>Choose to enter a setup key, name it anything, and keep it time-based. The key is:</p>
+              <code class="secret" id="setup-key"></code>
+              <div class="actions">
+                <button type="button" class="quiet" id="copy">Copy key</button>
+                <a id="open-app" href="#">Open in an app on this device</a>
+              </div>
+              <p class="copy-status" id="copy-status" role="status"></p>
+            </div>
+          </div>
+        </li>
+
+        <li class="step">
+          <h2>Type the code from your phone</h2>
+          <form id="check" novalidate>
+            <label for="code">6-digit code</label>
+            <div class="entry">
+              <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-describedby="result">
+              <button type="submit">Check code</button>
+            </div>
+          </form>
+          <div class="result" id="result" role="status"></div>
+        </li>
+
+        <li class="step">
+          <h2>Now try it in airplane mode</h2>
+          <p>Turn off your phone’s connection and check another code. It still works, because the phone only needs the saved secret and its own clock.</p>
+        </li>
+      </ol>
+
+      <section class="behind" aria-labelledby="behind-title">
+        <h2 id="behind-title">Behind the scenes</h2>
+        <p>This is the page’s own working. The code below should match your phone.</p>
+
+        <p class="live-code" id="live-code"></p>
+        <p class="countdown"><span id="seconds-left"></span></p>
+
+        <div class="strip" id="strip" aria-hidden="true">
+          <div class="track" id="track"></div>
+        </div>
+        <p class="strip-note">Time moves in 30-second steps, and each step has its own code. The page accepts the current one and one step either side, in case a clock is slightly off.</p>
+
+        <h3>How this code was made</h3>
+        <dl class="working">
+          <div>
+            <dt>Shared secret</dt>
+            <dd class="data" id="panel-secret"></dd>
+          </div>
+          <div>
+            <dt>Current time step</dt>
+            <dd><span class="data" id="step"></span><span class="aside" id="step-sum"></span></dd>
+          </div>
+          <div>
+            <dt>Secret and time step, scrambled together</dt>
+            <dd><span class="data hash" id="hash"></span><span class="aside">This is an HMAC-SHA1 hash. Its last digit picks the four highlighted bytes.</span></dd>
+          </div>
+          <div>
+            <dt>Those bytes as a number</dt>
+            <dd><span class="data" id="number"></span><span class="aside">The first bit is ignored, and the last six digits are the code.</span></dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <section class="explain" aria-labelledby="why-title">
+      <h2 id="why-title">Why the codes match</h2>
+      <p>The QR code hands your phone a copy of the secret. That is the only thing ever passed across. From then on, each side does the same sum with the same two ingredients, so each gets the same answer.</p>
+      <table>
+        <thead>
+          <tr><td></td><th scope="col">Your phone</th><th scope="col">This page</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">The secret</th><td>Saved when you scanned</td><td>Made at random in your browser</td></tr>
+          <tr><th scope="row">The time</th><td>From the phone’s clock</td><td>From this device’s clock</td></tr>
+          <tr><th scope="row">The sum</th><td>Worked out on the phone</td><td>Worked out on the page</td></tr>
+        </tbody>
+      </table>
+      <p>A stolen password isn’t enough to sign in, because the thief doesn’t have the secret on your phone. A stolen code soon stops working too. It can still be used straight away, so never give one to somebody who asks for it.</p>
+    </section>
+
+    <section class="explain" aria-labelledby="real-title">
+      <h2 id="real-title">What a real site does differently</h2>
+      <ul>
+        <li>It keeps your secret on its server, and shows it to you only during setup.</li>
+        <li>It checks the code on the server, where a visitor can’t tamper with the check.</li>
+        <li>It asks for your password as well. The code is the second factor.</li>
+        <li>It limits wrong guesses, and should refuse a code that has already been used.</li>
+      </ul>
+    </section>
+
+    <section class="explain" aria-labelledby="reset-title">
+      <h2 id="reset-title">Start again</h2>
+      <p>The secret is saved in this browser, so you can refresh the page without pairing again. Resetting replaces it with a new one.</p>
+      <button type="button" class="quiet" id="reset">Reset secret</button>
+    </section>
+  </main>
+
+  <dialog id="reset-dialog" aria-labelledby="dialog-title">
+    <form method="dialog">
+      <h2 id="dialog-title">Reset the secret?</h2>
+      <p>The entry on your phone will stop working with this page. Delete it from your authenticator app, then scan the new QR code.</p>
+      <div class="actions">
+        <button type="submit" value="reset">Reset secret</button>
+        <button type="submit" value="cancel" class="quiet" autofocus>Keep this secret</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
