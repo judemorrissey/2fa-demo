@@ -18,6 +18,9 @@
   --panel-ink: #ffffff;
   --panel-soft: #d3d9ff;
   --signal: #ffd23f;
+  --previous: #ffb3a1;
+  --next: #92e6c4;
+  --on-bright: #10193a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -292,22 +295,20 @@ label {
   color: var(--panel-soft);
 }
 
-.overview {
-  display: grid;
-  gap: 2rem;
-}
-
-.overview > * {
-  min-width: 0;
-}
-
-.overview h2 + p {
+.behind h2 + p {
   margin-top: 0.5rem;
+}
+
+.live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+  margin: 1.5rem 0 2rem;
 }
 
 .live-code {
   min-height: 1em;
-  margin-top: 1.5rem;
   font-size: clamp(3.5rem, 17vw, 5.5rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -317,7 +318,6 @@ label {
 }
 
 .countdown {
-  margin-top: 0.5rem;
   font-size: 1.1875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -327,9 +327,9 @@ label {
 /* Each cell is one 30-second step. The track slides left under a fixed
    marker, so the marker always points at the present moment. */
 .strip {
-  --cell: 9.5rem;
+  --cell: 11rem;
   position: relative;
-  height: 5.25rem;
+  height: 6rem;
   margin: 0 calc(-1 * var(--pad)) 1rem;
   overflow: hidden;
   background: var(--panel-deep);
@@ -341,7 +341,7 @@ label {
   top: 0;
   left: 50%;
   border: 0.5rem solid transparent;
-  border-top: 0.625rem solid var(--signal);
+  border-top: 0.625rem solid var(--on-bright);
   border-bottom: 0;
   transform: translateX(-50%);
 }
@@ -351,58 +351,98 @@ label {
   position: absolute;
   inset: 0 auto 0 50%;
   display: flex;
-  transform: translateX(calc(var(--cell) * (-2 - var(--progress))));
+  transform: translateX(calc(var(--cell) * (-4 - var(--progress))));
 }
 
 .cell {
   display: grid;
   align-content: center;
   width: var(--cell);
-  padding: 0.625rem 0 0 0.875rem;
-  border-left: 1px solid var(--panel-soft);
+  padding: 0.625rem 0 0 1rem;
   color: var(--panel-soft);
-  font-size: 0.9375rem;
   line-height: 1.35;
 }
 
 .cell b {
-  font-size: 1.375rem;
+  font-size: 1.5rem;
   font-variant-numeric: tabular-nums;
 }
 
-.cell.accepted {
-  background: var(--panel);
-  color: var(--panel-ink);
+.previous,
+.now,
+.next-up {
+  color: var(--on-bright);
 }
 
-.making-title {
+.previous {
+  background: var(--previous);
+}
+
+.now {
+  background: var(--signal);
+}
+
+.next-up {
+  background: var(--next);
+}
+
+/* How the code is made: one step showing at a time. The steps share a grid
+   cell, so the section keeps the height of the tallest one. */
+.making-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
   margin-top: 3rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid rgb(255 255 255 / 0.3);
+}
+
+.making-head h3 {
   font-size: 1.5rem;
   line-height: 1.2;
   letter-spacing: -0.015em;
 }
 
+.jump {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.behind :focus-visible {
+  outline-color: var(--signal);
+}
+
+.jump button {
+  width: 2.75rem;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 50%;
+  background: var(--panel-deep);
+  color: var(--panel-ink);
+}
+
+.jump button[aria-current] {
+  background: var(--panel-ink);
+  color: var(--panel);
+}
+
 .making {
-  margin: 1.25rem 0 0;
+  display: grid;
+  margin: 2rem 0;
   padding: 0;
   list-style: none;
-  counter-reset: making;
 }
 
 .making > li {
-  display: grid;
-  gap: 1.25rem;
-  padding: 2rem 0;
-  border-top: 1px solid rgb(255 255 255 / 0.3);
-  counter-increment: making;
-}
-
-.making > li:last-child {
-  padding-bottom: 0;
-}
-
-.making > li > * {
+  grid-area: 1 / 1;
   min-width: 0;
+  visibility: hidden;
+}
+
+.making > .current {
+  visibility: visible;
 }
 
 .making h4 {
@@ -411,59 +451,67 @@ label {
   line-height: 1.3;
 }
 
-.making h4::before {
-  content: counter(making) ". ";
-}
-
-.making h4 ~ p {
+.making h4 + p {
+  max-width: 40rem;
   color: var(--panel-soft);
 }
 
-.making h4 ~ p + p {
-  margin-top: 0.75rem;
+.making h4 + p strong {
+  color: var(--panel-ink);
+}
+
+.values,
+.hash,
+.final {
+  margin-top: 1.75rem;
 }
 
 .values {
   display: grid;
-  align-content: start;
-  gap: 0.75rem;
+  gap: 1.25rem;
 }
 
-.values .data {
-  font-size: 1.1875rem;
+.values dt {
+  color: var(--panel-soft);
+}
+
+.making .data {
   font-weight: 600;
 }
 
-.values .line {
-  display: block;
+.values .data,
+.hash .data {
+  font-size: clamp(1.1875rem, 2.6vw, 1.5rem);
+}
+
+.unbroken {
+  white-space: nowrap;
 }
 
 .hash {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  align-content: start;
-  gap: 1rem 0;
+  gap: 0.75rem 0;
+  max-width: 44rem;
+  text-align: center;
 }
 
 .byte {
   display: grid;
-  text-align: center;
 }
 
 .byte small {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--panel-soft);
 }
 
 .byte .data {
   padding: 0.25rem 0;
-  font-size: 1.375rem;
-  font-weight: 600;
 }
 
 .picked,
 .pointer {
-  color: #10193a;
+  color: var(--on-bright);
 }
 
 .picked {
@@ -471,16 +519,17 @@ label {
 }
 
 .pointer {
-  background: #ffffff;
+  background: var(--panel-ink);
 }
 
+p > .pointer,
 .values .picked,
-.values .pointer {
+.final .picked {
   padding: 0.125rem 0.375rem;
 }
 
-.values .final {
-  font-size: clamp(1.75rem, 8.5vw, 3rem);
+.final {
+  font-size: clamp(1.75rem, 8.5vw, 3.5rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -491,6 +540,22 @@ label {
   color: var(--panel-soft);
   text-decoration: line-through;
   text-decoration-thickness: 2px;
+}
+
+button.next {
+  min-width: 9.5rem;
+  border-color: var(--panel-ink);
+  background: var(--panel-ink);
+  color: var(--panel);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Explanation */
@@ -549,22 +614,6 @@ dialog form {
 @media (min-width: 34rem) {
   .hash {
     grid-template-columns: repeat(10, 1fr);
-  }
-}
-
-@media (min-width: 56rem) {
-  .overview,
-  .making > li {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 3.5rem;
-  }
-
-  .overview {
-    align-items: end;
-  }
-
-  .strip {
-    margin-left: 0;
   }
 }
 

@@ -10,8 +10,12 @@ import {
 } from './totp.js';
 
 const STORAGE_KEY = '2fa-demo.secret';
-const STRIP_OFFSETS = [-2, -1, 0, 1, 2];
-const STRIP_LABELS = new Map([[-1, 'Previous'], [0, 'Now'], [1, 'Next']]);
+const STRIP_OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+const ACCEPTED_CELLS = new Map([
+  [-1, { label: 'Previous', className: 'cell previous' }],
+  [0, { label: 'Now', className: 'cell now' }],
+  [1, { label: 'Next', className: 'cell next-up' }],
+]);
 const TICK_MS = 250;
 
 const byId = (id) => document.getElementById(id);
@@ -19,6 +23,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let secret = '';
 let renderedStep = null;
+let makingIndex = 0;
 
 function nowSeconds() {
   return Date.now() / 1000;
@@ -92,7 +97,17 @@ function groupThousands(digits) {
   return digits.replace(/\B(?=(\d{3})+$)/g, ',');
 }
 
-function renderHash({ hash, offset }) {
+function renderHash({ hash }) {
+  const cells = Array.from(hash, (byte) => {
+    const cell = document.createElement('span');
+    cell.className = 'data';
+    cell.textContent = toHex(byte);
+    return cell;
+  });
+  byId('hash').replaceChildren(...cells);
+}
+
+function renderSelection({ hash, offset }) {
   const cells = Array.from(hash, (byte, index) => {
     const cell = document.createElement('span');
     cell.className = 'byte';
@@ -113,23 +128,17 @@ function renderHash({ hash, offset }) {
     cell.append(position, value);
     return cell;
   });
-  byId('hash').replaceChildren(...cells);
-}
-
-function renderSelection({ hash, offset }) {
-  const picked = hash.slice(offset, offset + 4);
-  const hex = Array.from(picked, toHex).join(' ');
+  byId('hash-picked').replaceChildren(...cells);
   byId('pointer').textContent = offset.toString(16);
   byId('pointer-meaning').textContent = offset > 9 ? `, which stands for ${offset}` : '';
   byId('first-position').textContent = offset;
-  byId('picked-bytes').textContent = hex;
 
-  const firstBitWasSet = picked[0] >= 128;
-  picked[0] &= 127;
-  byId('masked-bytes').textContent = Array.from(picked, toHex).join(' ');
-  byId('mask-note').textContent = firstBitWasSet
-    ? `(the first bit was 1, so ${hex.slice(0, 2)} became ${toHex(picked[0])})`
-    : '(the first bit was already 0, so nothing changed)';
+  const picked = hash.slice(offset, offset + 4);
+  byId('picked-bytes').textContent = Array.from(picked, toHex).join(' ');
+  const firstBitIsSet = picked[0] >= 128;
+  byId('mask-note').textContent = firstBitIsSet
+    ? `The first bit is always ignored, so ${toHex(picked[0])} counts as ${toHex(picked[0] & 127)}.`
+    : '';
 }
 
 function renderNumber({ number, code }) {
@@ -142,17 +151,40 @@ function renderNumber({ number, code }) {
 
 function renderStrip(steps) {
   const cells = steps.map(({ code }, index) => {
-    const label = STRIP_LABELS.get(STRIP_OFFSETS[index]);
+    const offset = STRIP_OFFSETS[index];
+    const accepted = ACCEPTED_CELLS.get(offset);
     const cell = document.createElement('div');
-    cell.className = label ? 'cell accepted' : 'cell';
+    cell.className = accepted?.className ?? 'cell';
     const caption = document.createElement('span');
-    caption.textContent = label ?? 'Not accepted';
+    const otherLabel = offset < 0 ? 'Expired' : 'Not yet';
+    caption.textContent = accepted?.label ?? otherLabel;
     const digits = document.createElement('b');
     digits.textContent = groupCode(code);
     cell.append(caption, digits);
     return cell;
   });
   byId('track').replaceChildren(...cells);
+}
+
+function showMakingStep(index) {
+  makingIndex = index;
+  const items = [...byId('making').children];
+  items.forEach((item, position) => item.classList.toggle('current', position === index));
+  [...byId('jump').children].forEach((button, position) => {
+    if (position === index) {
+      button.setAttribute('aria-current', 'step');
+    } else {
+      button.removeAttribute('aria-current');
+    }
+  });
+  const isLast = index === items.length - 1;
+  byId('next').textContent = isLast ? 'Back to step 1' : 'Next step';
+}
+
+function goToMakingStep(index) {
+  showMakingStep(index);
+  const title = byId('making').children[index].querySelector('h4').textContent;
+  byId('making-status').textContent = `Step ${index + 1}: ${title}`;
 }
 
 async function renderStep(step) {
@@ -268,6 +300,13 @@ function start() {
   }
 
   const dialog = byId('reset-dialog');
+  showMakingStep(0);
+  [...byId('jump').children].forEach((button, index) => {
+    button.addEventListener('click', () => goToMakingStep(index));
+  });
+  byId('next').addEventListener('click', () => {
+    goToMakingStep((makingIndex + 1) % byId('making').children.length);
+  });
   byId('check').addEventListener('submit', checkCode);
   byId('copy').addEventListener('click', copyKey);
   byId('reset').addEventListener('click', () => {

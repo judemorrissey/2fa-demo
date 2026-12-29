@@ -78,71 +78,69 @@
     </section>
 
     <section class="behind" id="behind" aria-labelledby="behind-title">
-      <div class="overview">
-        <div>
-          <h2 id="behind-title">Behind the scenes</h2>
-          <p class="soft">This is the page’s own code. It should match your phone.</p>
-          <p class="live-code" id="live-code"></p>
-          <p class="countdown" id="seconds-left"></p>
-        </div>
-        <div>
-          <div class="strip" aria-hidden="true">
-            <div class="track" id="track"></div>
-          </div>
-          <p class="soft">Time moves in 30-second steps, and each step has its own code. The page accepts the current one and one step either side, in case a clock is slightly off.</p>
+      <h2 id="behind-title">Behind the scenes</h2>
+      <p class="soft">This is the page’s own code. It should match your phone.</p>
+      <div class="live">
+        <p class="live-code" id="live-code"></p>
+        <p class="countdown" id="seconds-left"></p>
+      </div>
+
+      <div class="strip" aria-hidden="true">
+        <div class="track" id="track"></div>
+      </div>
+      <p class="soft">Each code lasts 30 seconds. The page accepts the current, previous and next ones, in case a clock is slightly off.</p>
+
+      <div class="making-head">
+        <h3 id="making-title">How this code is made</h3>
+        <div class="jump" id="jump" role="group" aria-label="Go to step">
+          <button type="button" aria-label="Step 1">1</button>
+          <button type="button" aria-label="Step 2">2</button>
+          <button type="button" aria-label="Step 3">3</button>
+          <button type="button" aria-label="Step 4">4</button>
+          <button type="button" aria-label="Step 5">5</button>
         </div>
       </div>
 
-      <h3 class="making-title">How this code is made</h3>
-      <ol class="making">
+      <ol class="making" id="making" aria-labelledby="making-title">
         <li>
-          <div>
-            <h4>Take the secret and the time</h4>
-            <p>The secret never changes. The time does, so it is what makes each code different. Computers count time as seconds since the start of 1970. Dividing by 30 and rounding down gives a step number that changes twice a minute.</p>
-          </div>
-          <div class="values">
-            <p>Secret <span class="data line" id="panel-secret"></span></p>
-            <p>Time step <span class="data line"><span id="unix-seconds"></span> ÷ 30 = <span id="step"></span></span></p>
-          </div>
+          <h4>Start with the secret and the time</h4>
+          <p>The secret never changes. The time step goes up by one every 30 seconds, so each code is different.</p>
+          <dl class="values">
+            <div>
+              <dt>Secret</dt>
+              <dd class="data" id="panel-secret"></dd>
+            </div>
+            <div>
+              <dt>Time step: seconds since 1970, divided by 30</dt>
+              <dd class="data"><span id="unix-seconds"></span> ÷ 30 = <span id="step"></span></dd>
+            </div>
+          </dl>
         </li>
         <li>
-          <div>
-            <h4>Scramble them together</h4>
-            <p>A standard recipe called HMAC-SHA1 mixes the two into 20 bytes that look random. The same secret and step always give the same bytes, but nobody can work backwards from them to the secret.</p>
-            <p>A byte is a number from 0 to 255. Here each one is written as two characters, using 0 to 9 and then a to f. The small numbers count the positions, starting from 0.</p>
-          </div>
+          <h4>Scramble them together</h4>
+          <p>A one-way recipe called HMAC-SHA1 turns them into 20 bytes, each written here as two characters. Nobody can work backwards from these to the secret.</p>
           <div class="hash" id="hash"></div>
         </li>
         <li>
-          <div>
-            <h4>Let the last character pick four bytes</h4>
-            <p>Twenty bytes is far too long to type, so only four are used. The very last character says where to start, which means the choice moves around from one code to the next.</p>
-          </div>
+          <h4>Pick four bytes</h4>
+          <p>The last character is <span class="data pointer" id="pointer"></span><span id="pointer-meaning"></span>. So start at position <strong id="first-position"></strong> and take four bytes.</p>
+          <div class="hash" id="hash-picked"></div>
+        </li>
+        <li>
+          <h4>Read them as one number</h4>
+          <p>Side by side, the four bytes make one long number. <span id="mask-note"></span></p>
           <div class="values">
-            <p>The last character is <span class="data pointer" id="pointer"></span><span id="pointer-meaning"></span>.</p>
-            <p>Start at position <strong id="first-position"></strong> and take four bytes: <span class="data picked" id="picked-bytes"></span></p>
+            <p class="data"><span class="picked" id="picked-bytes"></span> = <span class="unbroken" id="number"></span></p>
           </div>
         </li>
         <li>
-          <div>
-            <h4>Read them as one big number</h4>
-            <p>Side by side, the four bytes make a single number. Its first bit is always set to 0, because some systems would otherwise read it as a minus sign.</p>
-          </div>
-          <div class="values">
-            <p><span class="data" id="masked-bytes"></span> <span id="mask-note"></span></p>
-            <p>As an ordinary number <span class="data line" id="number"></span></p>
-          </div>
-        </li>
-        <li>
-          <div>
-            <h4>Keep the last six digits</h4>
-            <p>Everything before them is thrown away. What’s left is the code, and your phone has just done exactly the same thing.</p>
-          </div>
-          <div class="values">
-            <p class="final"><span class="dropped" id="dropped"></span><span class="picked" id="kept"></span></p>
-          </div>
+          <h4>Keep the last six digits</h4>
+          <p>That’s the code. Your phone has just done the same sum.</p>
+          <p class="final"><span class="dropped" id="dropped"></span><span class="picked" id="kept"></span></p>
         </li>
       </ol>
+      <button type="button" class="next" id="next"></button>
+      <p class="visually-hidden" id="making-status" role="status"></p>
     </section>
 
     <section class="explain" aria-labelledby="real-title">
