@@ -84,24 +84,60 @@ function useSecret(value) {
   tick();
 }
 
+function toHex(byte) {
+  return byte.toString(16).padStart(2, '0');
+}
+
+function groupThousands(digits) {
+  return digits.replace(/\B(?=(\d{3})+$)/g, ',');
+}
+
 function renderHash({ hash, offset }) {
-  const bytes = Array.from(hash, (byte, index) => {
-    const span = document.createElement('span');
-    span.textContent = byte.toString(16).padStart(2, '0');
+  const cells = Array.from(hash, (byte, index) => {
+    const cell = document.createElement('span');
+    cell.className = 'byte';
+    const position = document.createElement('small');
+    position.textContent = index;
+    const value = document.createElement('span');
+    value.className = 'data';
+    value.textContent = toHex(byte);
     if (index >= offset && index < offset + 4) {
-      span.className = 'picked';
+      value.classList.add('picked');
     }
-    return span;
+    if (index === hash.length - 1) {
+      const pointer = document.createElement('span');
+      pointer.className = 'pointer';
+      pointer.textContent = toHex(byte)[1];
+      value.replaceChildren(toHex(byte)[0], pointer);
+    }
+    cell.append(position, value);
+    return cell;
   });
-  byId('hash').replaceChildren(...bytes);
+  byId('hash').replaceChildren(...cells);
+}
+
+function renderSelection({ hash, offset }) {
+  const picked = hash.slice(offset, offset + 4);
+  const hex = Array.from(picked, toHex).join(' ');
+  byId('pointer').textContent = offset.toString(16);
+  byId('pointer-meaning').textContent = offset > 9 ? `, which stands for ${offset}` : '';
+  byId('first-position').textContent = offset;
+  byId('picked-bytes').textContent = hex;
+
+  const firstBitWasSet = picked[0] >= 128;
+  picked[0] &= 127;
+  byId('masked-bytes').textContent = Array.from(picked, toHex).join(' ');
+  byId('mask-note').textContent = firstBitWasSet
+    ? `(the first bit was 1, so ${hex.slice(0, 2)} became ${toHex(picked[0])})`
+    : '(the first bit was already 0, so nothing changed)';
 }
 
 function renderNumber({ number, code }) {
-  const digits = String(number).padStart(code.length, '0');
-  const picked = document.createElement('span');
-  picked.className = 'picked';
-  picked.textContent = digits.slice(-code.length);
-  byId('number').replaceChildren(digits.slice(0, -code.length), picked);
+  const digits = groupThousands(String(number).padStart(code.length, '0'));
+  const keptLength = code.length + 1;
+  byId('number').textContent = groupThousands(String(number));
+  byId('dropped').textContent = digits.slice(0, -keptLength);
+  byId('kept').textContent = digits.slice(-keptLength);
 }
 
 function renderStrip(steps) {
@@ -128,9 +164,9 @@ async function renderStep(step) {
   }
   const current = steps[STRIP_OFFSETS.indexOf(0)];
   byId('live-code').textContent = groupCode(current.code);
-  byId('step').textContent = step;
-  byId('step-sum').textContent = `Seconds since the start of 1970, divided by ${PERIOD}.`;
+  byId('step').textContent = groupThousands(String(step));
   renderHash(current);
+  renderSelection(current);
   renderNumber(current);
   renderStrip(steps);
 }
@@ -144,6 +180,7 @@ function tick() {
   const elapsed = now - step * PERIOD;
   const secondsLeft = PERIOD - Math.floor(elapsed);
   byId('seconds-left').textContent = `Changes in ${plural(secondsLeft, 'second')}`;
+  byId('unix-seconds').textContent = groupThousands(String(Math.floor(now)));
   const position = reducedMotion.matches ? Math.floor(elapsed) : elapsed;
   byId('track').style.setProperty('--progress', position / PERIOD);
 }
@@ -218,6 +255,7 @@ function start() {
   if (!globalThis.crypto?.subtle) {
     showProblem('This demo needs a secure connection to work out codes. Open it over https:// or on localhost.');
     byId('workspace').hidden = true;
+    byId('behind').hidden = true;
     byId('reset').disabled = true;
     return;
   }
