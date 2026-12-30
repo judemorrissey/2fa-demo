@@ -11,7 +11,8 @@ import {
 
 const STORAGE_KEY = '2fa-demo.secret';
 const STRIP_OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
-const ACCEPTED_CELLS = new Map([
+const STYLED_CELLS = new Map([
+  [-2, { label: 'Expired', className: 'cell just-expired' }],
   [-1, { label: 'Previous', className: 'cell previous' }],
   [0, { label: 'Now', className: 'cell now' }],
   [1, { label: 'Next', className: 'cell next-up' }],
@@ -152,12 +153,12 @@ function renderNumber({ number, code }) {
 function renderStrip(steps) {
   const cells = steps.map(({ code }, index) => {
     const offset = STRIP_OFFSETS[index];
-    const accepted = ACCEPTED_CELLS.get(offset);
+    const styled = STYLED_CELLS.get(offset);
     const cell = document.createElement('div');
-    cell.className = accepted?.className ?? 'cell';
+    cell.className = styled?.className ?? 'cell';
     const caption = document.createElement('span');
     const otherLabel = offset < 0 ? 'Expired' : 'Not yet';
-    caption.textContent = accepted?.label ?? otherLabel;
+    caption.textContent = styled?.label ?? otherLabel;
     const digits = document.createElement('b');
     digits.textContent = groupCode(code);
     cell.append(caption, digits);
@@ -189,6 +190,7 @@ function goToMakingStep(index) {
 
 async function renderStep(step) {
   const forSecret = secret;
+  const isSwitchover = renderedStep !== null && step === renderedStep + 1;
   renderedStep = step;
   const steps = await Promise.all(STRIP_OFFSETS.map((offset) => totpDetails(forSecret, step + offset)));
   if (secret !== forSecret || renderedStep !== step) {
@@ -200,6 +202,7 @@ async function renderStep(step) {
   renderHash(current);
   renderSelection(current);
   renderNumber(current);
+  byId('track').classList.toggle('switching', isSwitchover);
   renderStrip(steps);
 }
 

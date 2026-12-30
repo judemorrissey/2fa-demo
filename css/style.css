@@ -644,6 +644,45 @@ dialog form {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The cells are rebuilt at each switchover, one slot along. Each starts in
+     the colours its code had in the previous slot. The text switches in one go,
+     because fading it would hide the digits halfway through. */
+  .switching :is(.just-expired, .previous, .now, .next-up) {
+    animation: switch-background 700ms ease-out, switch-ink 220ms step-end;
+  }
+
+  .switching .just-expired {
+    --from-background: var(--previous);
+    --from-ink: var(--on-bright);
+  }
+
+  .switching .previous {
+    --from-background: var(--signal);
+    --from-ink: var(--on-bright);
+  }
+
+  .switching .now {
+    --from-background: var(--next);
+    --from-ink: var(--on-bright);
+  }
+
+  .switching .next-up {
+    --from-background: var(--panel-deep);
+    --from-ink: var(--panel-soft);
+  }
+
+  @keyframes switch-background {
+    from {
+      background: var(--from-background);
+    }
+  }
+
+  @keyframes switch-ink {
+    from {
+      color: var(--from-ink);
+    }
+  }
+
   html {
     scroll-behavior: smooth;
   }
