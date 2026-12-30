@@ -134,12 +134,33 @@ function renderSelection({ hash, offset }) {
   byId('pointer-meaning').textContent = offset > 9 ? `, which stands for ${offset}` : '';
   byId('first-position').textContent = offset;
 
-  const picked = hash.slice(offset, offset + 4);
-  byId('picked-bytes').textContent = Array.from(picked, toHex).join(' ');
-  const firstBitIsSet = picked[0] >= 128;
-  byId('mask-note').textContent = firstBitIsSet
-    ? `The first bit is always ignored, so ${toHex(picked[0])} counts as ${toHex(picked[0] & 127)}.`
-    : '';
+}
+
+function markFirstBit(bits) {
+  const first = document.createElement('span');
+  first.className = 'pointer';
+  first.textContent = bits[0];
+  return [first, bits.slice(1)];
+}
+
+function renderFirstBit({ hash, offset }) {
+  const [original, ...rest] = hash.slice(offset, offset + 4);
+  const masked = original & 127;
+  const [high, low] = toHex(original);
+  const [maskedHigh, maskedLow] = toHex(masked);
+  const bits = original.toString(2).padStart(8, '0');
+  const maskedBits = masked.toString(2).padStart(8, '0');
+
+  byId('byte-high').textContent = high;
+  byId('byte-low').textContent = low;
+  byId('bits-high').replaceChildren(...markFirstBit(bits.slice(0, 4)));
+  byId('bits-low').textContent = bits.slice(4);
+  byId('masked-bits-high').replaceChildren(...markFirstBit(maskedBits.slice(0, 4)));
+  byId('masked-bits-low').textContent = maskedBits.slice(4);
+  byId('masked-high').textContent = maskedHigh;
+  byId('masked-low').textContent = maskedLow;
+  byId('masked-bytes').textContent = [masked, ...rest].map(toHex).join(' ');
+  byId('mask-note').textContent = original === masked ? 'This time it was already 0, so nothing changes.' : '';
 }
 
 function renderNumber({ number, code }) {
@@ -201,6 +222,7 @@ async function renderStep(step) {
   byId('step').textContent = groupThousands(String(step));
   renderHash(current);
   renderSelection(current);
+  renderFirstBit(current);
   renderNumber(current);
   byId('track').classList.toggle('switching', isSwitchover);
   renderStrip(steps);

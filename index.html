@@ -128,9 +128,17 @@
         </li>
         <li>
           <h4>Read them as one number</h4>
-          <p>Side by side, the four bytes make one long number. <span id="mask-note"></span></p>
+          <p>Side by side, the four bytes make one long number. Its very first bit is ignored, because some systems would read it as a minus sign. Each character stands for four bits, so you can see what that does to the first byte. <span id="mask-note"></span></p>
+          <table class="bits">
+            <tbody>
+              <tr><th scope="row">First byte</th><td id="byte-high"></td><td id="byte-low"></td></tr>
+              <tr><th scope="row">As bits</th><td id="bits-high"></td><td id="bits-low"></td></tr>
+              <tr><th scope="row">First bit set to 0</th><td id="masked-bits-high"></td><td id="masked-bits-low"></td></tr>
+              <tr><th scope="row">Back to characters</th><td id="masked-high"></td><td id="masked-low"></td></tr>
+            </tbody>
+          </table>
           <div class="values">
-            <p class="data"><span class="picked" id="picked-bytes"></span> = <span class="unbroken" id="number"></span></p>
+            <p class="data"><span class="picked" id="masked-bytes"></span> = <span class="unbroken" id="number"></span></p>
           </div>
         </li>
         <li>
