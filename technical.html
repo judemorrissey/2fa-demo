@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to implement 2FA codes</title>
+  <meta name="description" content="How this demo generates and checks TOTP codes, with the code, a worked example, test vectors and what a real server needs to add.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="technical">
+    <header class="intro">
+      <p><a href="./">Back to the demo</a></p>
+      <h1>How to implement it</h1>
+      <p class="lede">The demo uses TOTP, the open standard behind most authenticator apps. This page covers how it’s done here, and what to add before using it for real logins.</p>
+      <p>The code shown is from <a href="https://github.com/judemorrissey/2fa-demo/blob/main/js/totp.js"><code>js/totp.js</code></a>, which has no dependencies. It uses the Web Crypto API, so it runs in browsers (over HTTPS or on localhost) and in recent versions of Node.</p>
+      <nav aria-label="On this page">
+        <ol>
+          <li><a href="#algorithm">The algorithm</a></li>
+          <li><a href="#secret">Create the secret</a></li>
+          <li><a href="#qr-code">Put it in a QR code</a></li>
+          <li><a href="#generate">Generate a code</a></li>
+          <li><a href="#check">Check a code</a></li>
+          <li><a href="#server">Add what a real server needs</a></li>
+          <li><a href="#test">Test your version</a></li>
+        </ol>
+      </nav>
+    </header>
+
+    <section class="explain" aria-labelledby="algorithm">
+      <h2 id="algorithm">The algorithm</h2>
+      <p>TOTP (<a href="https://www.rfc-editor.org/rfc/rfc6238">RFC 6238</a>) is a thin layer over HOTP (<a href="https://www.rfc-editor.org/rfc/rfc4226">RFC 4226</a>). HOTP turns a secret and a counter into a short code. TOTP uses the time as the counter.</p>
+      <pre tabindex="0"><code>step   = floor(unix_seconds / 30)
+hash   = HMAC-SHA1(secret, step as 8 bytes, big-endian)
+offset = last byte of hash &amp; 0x0f
+number = 4 bytes of hash from offset, big-endian, &amp; 0x7fffffff
+code   = number mod 1,000,000, padded to 6 digits</code></pre>
+      <p>These are the settings used here. They’re the usual defaults, and the safest choice for working with any authenticator app.</p>
+      <table>
+        <thead>
+          <tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Why</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Hash</th><td>SHA-1</td><td>Some apps ignore any other choice. SHA-1’s known collision attacks don’t break HMAC-SHA1.</td></tr>
+          <tr><th scope="row">Digits</th><td>6</td><td>Quick to type. Safe only if you limit guesses.</td></tr>
+          <tr><th scope="row">Period</th><td>30 seconds</td><td>Long enough to type a code, short enough to limit how long a stolen one works.</td></tr>
+          <tr><th scope="row">Secret</th><td>20 bytes</td><td>The 160 bits that RFC 4226 recommends. Its minimum is 128.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="explain" aria-labelledby="secret">
+      <h2 id="secret">Create the secret</h2>
+      <p>Use a cryptographic random generator, never <code>Math.random()</code>. Each account gets its own secret.</p>
+      <pre tabindex="0"><code>export function generateSecret() {
+  return base32Encode(crypto.getRandomValues(new Uint8Array(SECRET_BYTES)));
+}</code></pre>
+      <p>Base32 is only a way of writing the bytes as text that’s easy to type: the letters A to Z and the digits 2 to 7. It isn’t encryption. Twenty bytes become 32 characters, with no padding needed.</p>
+    </section>
+
+    <section class="explain" aria-labelledby="qr-code">
+      <h2 id="qr-code">Put it in a QR code</h2>
+      <p>The QR code holds a link that starts with <code>otpauth://</code>. The format comes from <a href="https://github.com/google/google-authenticator/wiki/Key-Uri-Format">Google Authenticator</a>, and other apps have adopted it.</p>
+      <pre tabindex="0"><code>otpauth://totp/2FA%20Demo:practice
+  ?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ
+  &amp;issuer=2FA%20Demo
+  &amp;algorithm=SHA1
+  &amp;digits=6
+  &amp;period=30</code></pre>
+      <p>It’s split across lines here to make it readable. The real link is a single line.</p>
+      <ul>
+        <li><code>2FA%20Demo:practice</code> is the label: the site’s name, then the account name.</li>
+        <li><code>secret</code> is the Base32 text, without spaces.</li>
+        <li><code>issuer</code> repeats the site’s name. Keep the two the same.</li>
+        <li>Write spaces as <code>%20</code>. Some apps show a <code>+</code> literally, so use <code>encodeURIComponent</code> rather than <code>URLSearchParams</code>.</li>
+      </ul>
+      <p>Draw the QR code yourself, as this page does with a bundled library. Sending the link to an online QR service would give that service the secret.</p>
+    </section>
+
+    <section class="explain" aria-labelledby="generate">
+      <h2 id="generate">Generate a code</h2>
+      <p>First, turn the time into a step number. Unix time is the same everywhere, so time zones don’t matter.</p>
+      <pre tabindex="0"><code>export function timeStep(unixSeconds) {
+  return Math.floor(unixSeconds / PERIOD);
+}</code></pre>
+      <p>Then hash it with the secret, and cut the result down to six digits. The function also returns its working, because the demo displays it. You only need <code>code</code>.</p>
+      <pre tabindex="0"><code>export async function totpDetails(secret, step) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    base32Decode(secret),
+    { name: 'HMAC', hash: 'SHA-1' },
+    false,
+    ['sign'],
+  );
+  const counter = new DataView(new ArrayBuffer(8));
+  counter.setBigUint64(0, BigInt(step));
+  const hash = new Uint8Array(await crypto.subtle.sign('HMAC', key, counter.buffer));
+
+  // The last 4 bits of the hash choose which 4 bytes become the code.
+  const offset = hash[hash.length - 1] &amp; 15;
+  const number = new DataView(hash.buffer).getUint32(offset) &amp; 0x7fffffff;
+  const code = String(number % 10 ** DIGITS).padStart(DIGITS, '0');
+  return { code, hash, offset, number };
+}</code></pre>
+
+      <h3>A worked example</h3>
+      <p>This uses the RFC’s test secret, the ASCII text <code>12345678901234567890</code>, at Unix time 1234567890.</p>
+      <table>
+        <tbody>
+          <tr><th scope="row">Secret in Base32</th><td><code>GEZDGNBVGY3TQOJQ GEZDGNBVGY3TQOJQ</code></td></tr>
+          <tr><th scope="row">Step</th><td><code>41152263</code></td></tr>
+          <tr><th scope="row">Step as 8 bytes</th><td><code>00 00 00 00 02 73 ef 07</code></td></tr>
+          <tr><th scope="row">Hash</th><td><code>90 7c d1 <mark>a9 11 65 64</mark> ec b9 d5 d1 78 03 25 f2 46 17 3f e7 03</code></td></tr>
+          <tr><th scope="row">Offset</th><td><code>3</code>, from the final <code>03</code></td></tr>
+          <tr><th scope="row">Four bytes</th><td><code>a9 11 65 64</code></td></tr>
+          <tr><th scope="row">First bit cleared</th><td><code>29 11 65 64</code></td></tr>
+          <tr><th scope="row">As a number</th><td><code>689005924</code></td></tr>
+          <tr><th scope="row">Code</th><td><code>005924</code></td></tr>
+        </tbody>
+      </table>
+
+      <h3>If your codes don’t match</h3>
+      <ul>
+        <li><strong>Always wrong:</strong> check that you decode the Base32 first. The key is the 20 bytes, not the 32 characters.</li>
+        <li><strong>Always wrong:</strong> check that the time is in seconds. JavaScript’s <code>Date.now()</code> gives milliseconds.</li>
+        <li><strong>Always wrong:</strong> check that the counter is 8 raw bytes, big-endian, and not text.</li>
+        <li><strong>Wrong about half the time:</strong> the first bit isn’t being cleared.</li>
+        <li><strong>Wrong about one time in ten:</strong> leading zeros are being lost. Keep the code as text, never as a number.</li>
+      </ul>
+    </section>
+
+    <section class="explain" aria-labelledby="check">
+      <h2 id="check">Check a code</h2>
+      <p>Work out the code yourself and compare. Clocks drift and people type slowly, so this also tries one step either side.</p>
+      <pre tabindex="0"><code>export async function findMatchingOffset(secret, code, unixSeconds) {
+  const current = timeStep(unixSeconds);
+  for (const offset of [0, -1, 1]) {
+    const candidate = await totpDetails(secret, current + offset);
+    if (candidate.code === code) {
+      return offset;
+    }
+  }
+  return null;
+}</code></pre>
+      <p>The allowance has a cost. Three codes are valid at any moment, so a random guess has a 3 in 1,000,000 chance, and each code works for up to 90 seconds. Don’t widen it further without a good reason.</p>
+    </section>
+
+    <section class="explain" aria-labelledby="server">
+      <h2 id="server">Add what a real server needs</h2>
+      <p class="caution"><strong>This demo stops at the check above.</strong> It runs entirely in the browser, so it protects nothing. Everything in this section is advice, not code from the demo.</p>
+
+      <h3>Setting it up</h3>
+      <ol>
+        <li>Ask the user to confirm their password.</li>
+        <li>Create the secret on the server and save it as pending.</li>
+        <li>Show the QR code, and the key as text for anyone who can’t scan it.</li>
+        <li>Ask for a code. Turn 2FA on only once one is correct, so a failed scan can’t lock anyone out.</li>
+        <li>Give the user single-use recovery codes, and store only hashes of them.</li>
+      </ol>
+
+      <h3>Checking a login</h3>
+      <p>After the password is accepted, check the code on the server. This sketch reuses the functions above. <code>takeAttempt</code>, <code>loadSecret</code> and <code>claimStep</code> are yours to write.</p>
+      <pre tabindex="0"><code>async function verifySecondFactor(userId, code) {
+  if (!/^\d{6}$/.test(code)) {
+    return false;
+  }
+  // Count the attempt first, so parallel guesses can't dodge the limit.
+  if (!(await takeAttempt(userId))) {
+    return false;
+  }
+
+  const now = Date.now() / 1000;
+  const secret = await loadSecret(userId);
+  const offset = await findMatchingOffset(secret, code, now);
+  if (offset === null) {
+    return false;
+  }
+
+  // Save the step only if it's newer than the last one used.
+  return claimStep(userId, timeStep(now) + offset);
+}</code></pre>
+      <p>Make <code>claimStep</code> a single database update, so two requests can’t both use the same code. It succeeds if exactly one row changes. Start <code>last_step</code> at 0.</p>
+      <pre tabindex="0"><code>UPDATE users SET last_step = :step
+WHERE id = :id AND last_step &lt; :step</code></pre>
+
+      <h3>What to protect</h3>
+      <ul>
+        <li><strong>Limit guesses</strong> per account, not only per IP address. Six digits are easy to guess without a limit.</li>
+        <li><strong>Refuse used codes.</strong> RFC 6238 requires this, and it’s what <code>claimStep</code> does.</li>
+        <li><strong>Encrypt stored secrets,</strong> with the key kept outside the database. You can’t hash them like passwords, because the server needs the original to work out each code.</li>
+        <li><strong>Keep secrets and codes out of logs,</strong> including the <code>otpauth://</code> link.</li>
+        <li><strong>Protect the ways around it.</strong> Turning 2FA off, changing phones and account recovery all need checks as strong as logging in.</li>
+        <li><strong>Keep the server’s clock synchronised.</strong> If it drifts, everyone’s codes fail.</li>
+      </ul>
+
+      <h3>What it can’t stop</h3>
+      <p>TOTP doesn’t prevent phishing. A fake login page can ask for the code and use it on the real site within seconds. Passkeys and security keys resist this because they’re tied to the real site’s address.</p>
+    </section>
+
+    <section class="explain" aria-labelledby="test">
+      <h2 id="test">Test your version</h2>
+      <p>RFC 6238 publishes test values for the same secret as the worked example. It lists 8-digit codes, and these are the last six digits of each.</p>
+      <table>
+        <thead>
+          <tr><th scope="col">Unix time</th><th scope="col">Step</th><th scope="col">Code</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>59</code></td><td><code>1</code></td><td><code>287082</code></td></tr>
+          <tr><td><code>1111111109</code></td><td><code>37037036</code></td><td><code>081804</code></td></tr>
+          <tr><td><code>1111111111</code></td><td><code>37037037</code></td><td><code>050471</code></td></tr>
+          <tr><td><code>1234567890</code></td><td><code>41152263</code></td><td><code>005924</code></td></tr>
+          <tr><td><code>2000000000</code></td><td><code>66666666</code></td><td><code>279037</code></td></tr>
+          <tr><td><code>20000000000</code></td><td><code>666666666</code></td><td><code>353130</code></td></tr>
+        </tbody>
+      </table>
+      <p>The demo’s <a href="https://github.com/judemorrissey/2fa-demo/blob/main/tests/totp.test.js">own tests</a> check all six, as well as Base32 and the one-step allowance.</p>
+    </section>
+  </main>
+</body>
+</html>

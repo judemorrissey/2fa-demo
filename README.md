@@ -6,6 +6,8 @@ Scan the QR code with Google Authenticator (or similar), type in the code from y
 
 This shows the mechanism only. It is not real protection: the secret and the check both live in the browser, whereas a real site keeps them on a server.
 
+For how it works in code, and what a real server needs to add, see [the technical details](https://judemorrissey.com/2fa-demo/technical.html).
+
 ## Run it
 
 Plain HTML, CSS and JS with no build step. It uses ES modules, so serve the folder rather than opening the file directly:
